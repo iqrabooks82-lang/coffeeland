@@ -526,6 +526,15 @@ revoke all on function public.mavjud_qil(int, boolean) from public, anon;
 grant execute on function public.qabul_ochiq_qil(boolean) to authenticated;
 grant execute on function public.mavjud_qil(int, boolean) to authenticated;
 
+-- Yordamchi funksiyalarga qat'iy search_path; rolim() faqat ro'yxatdan o'tganlarga
+alter function public._yangilandi() set search_path = public;
+alter function public._som(int) set search_path = public;
+alter function public._html(text) set search_path = public;
+alter function public._url_decode(text) set search_path = public;
+alter function public._qatorlar_matn(jsonb, boolean) set search_path = public;
+revoke execute on function public.rolim() from public, anon;
+grant execute on function public.rolim() to authenticated;
+
 -- ---------------------------------------------------------------------
 -- 7. Real vaqt (barista paneli yangi buyurtmani shu zahoti ko'radi)
 -- ---------------------------------------------------------------------
