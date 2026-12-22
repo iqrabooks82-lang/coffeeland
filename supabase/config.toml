@@ -1,0 +1,3 @@
+# Supabase CLI bilan deploy qilinsa: bot funksiyasi Telegram'dan kalitsiz chaqiriladi
+[functions.bot]
+verify_jwt = false
