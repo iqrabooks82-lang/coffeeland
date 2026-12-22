@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import ProductImage from '../components/ProductImage'
 import Carousel from '../components/Carousel'
+import Logo from '../components/Logo'
 
 const Bean = ({ x, y, r, s = 1 }) => (
   <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
@@ -21,10 +22,10 @@ export default function Splash({ menyu, onStart }) {
 
   return (
     <div className="splash">
-      <span className="splash-brand">{menyu.kafe.nomi} · {menyu.kafe.ish_vaqti}</span>
+      <span className="splash-brand"><Logo /> {menyu.kafe.nomi} · {menyu.kafe.ish_vaqti}</span>
       <Carousel ref={car} onChange={setI} className="sl" label={`${menyu.kafe.nomi} haqida`}>
         {slaydlar.map((s, k) => (
-          <div className="sl-s" key={k}>
+          <div className={'sl-s' + (k === i ? ' on' : '')} key={k}>
             <div className="splash-art">
               <svg className="beans" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                 {BEANS.map((b, j) => <Bean key={j} x={b[0]} y={b[1]} r={b[2] + k * 25} s={b[3]} />)}
@@ -32,7 +33,7 @@ export default function Splash({ menyu, onStart }) {
               <ProductImage p={s.p} className="splash-img" />
             </div>
             <div className="sl-tx">
-              <h1>{s.sarlavha.split('\n').map((t, j) => <span key={j}>{j > 0 && <br />}{t}</span>)}</h1>
+              <h1>{s.sarlavha.split('\n').map((t, j) => <span key={j} style={{ '--j': j }}>{t}</span>)}</h1>
               <p>{s.matn}</p>
             </div>
           </div>

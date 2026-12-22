@@ -18,8 +18,8 @@ export function Ticket({ o, children }) {
         <div className="steps-t">{QADAM.map((t) => <span key={t}>{t}</span>)}</div>
       </>}
       <ul className="ticket-l">{o.mahsulotlar.map((m, k) => <li key={k}>{m.replace(/^•\s*/, '')}</li>)}</ul>
-      <div className="ticket-f"><span>{o.olib_ketish}</span><b>{som(o.jami)}</b></div>
-      {o.holat === 'tayyor' && <p className="ticket-ready">Kassaga kelib #{o.raqam} raqamini ayting</p>}
+      <div className="ticket-f"><span>{[o.filial, o.olib_ketish].filter(Boolean).join(' · ')}</span><b>{som(o.jami)}</b></div>
+      {o.holat === 'tayyor' && <p className="ticket-ready">{o.filial ? `${o.filial} kassasiga` : 'Kassaga'} kelib #{o.raqam} raqamini ayting</p>}
       {children}
     </div>
   )

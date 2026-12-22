@@ -76,3 +76,40 @@ export const HOLAT = {
   berildi: { nom: 'Berildi', i: 3 },
   bekor: { nom: 'Bekor qilindi', i: -1 },
 }
+
+// Ish vaqti ichidami: "8:00–22:00", tungi smena "20:00–2:00". Tushunib bo'lmasa ("24/7") — ochiq. (Serverdagi _ochiqmi bilan bir xil)
+export function ochiqmi(ish, d = new Date()) {
+  const m = String(ish || '').match(/(\d{1,2})[:.](\d{2})\D+(\d{1,2})[:.](\d{2})/)
+  if (!m) return true
+  const toshkent = (d.getUTCHours() * 60 + d.getUTCMinutes() + 300) % 1440 // Toshkent = UTC+5
+  const a = Math.min(+m[1], 23) * 60 + Math.min(+m[2], 59)
+  const b = +m[3] >= 24 ? 1439 : +m[3] * 60 + Math.min(+m[4], 59)
+  if (a === b) return true
+  return a < b ? toshkent >= a && toshkent < b : toshkent >= a || toshkent < b
+}
+
+// Filial holati: { ok, matn }
+export function filialHolat(f) {
+  if (!f) return { ok: false, matn: '' }
+  if (f.qabul_ochiq === false) return { ok: false, matn: 'Hozir qabul yo‘q' }
+  if (f.ochiq === false || !ochiqmi(f.ish_vaqti)) {
+    const b = String(f.ish_vaqti || '').match(/^\s*(\d{1,2}[:.]\d{2})/)?.[1]
+    return { ok: false, matn: b ? `${b} da ochiladi` : 'Yopiq', qisqa: 'Yopiq' }
+  }
+  return { ok: true, matn: 'Ochiq', qisqa: 'Ochiq' }
+}
+
+export const xaritaUrl = (f) => (f?.lat != null && f?.lng != null ? `https://yandex.uz/maps/?pt=${f.lng},${f.lat}&z=17&l=map` : '')
+export function havolaOch(url) {
+  if (!url) return
+  try { if (tg?.openLink) return tg.openLink(url) } catch { /* */ }
+  window.open(url, '_blank', 'noopener')
+}
+
+// "~25 daq" yoki "1 soat 10 daq"
+export function qanchaKeyin(iso) {
+  const d = Math.max(0, Math.round((new Date(iso).getTime() - Date.now()) / 60000))
+  if (d < 60) return `~${d} daq`
+  const s = Math.floor(d / 60), q = d % 60
+  return q ? `${s} soat ${q} daq` : `${s} soat`
+}

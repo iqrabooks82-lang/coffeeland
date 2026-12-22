@@ -1,23 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ProductImage from '../components/ProductImage'
-import { IBack, IPlus, IMinus, IClock } from '../components/Icons'
-import { som, qatorHisob, tg, ls, haptic, tgIsm, raqamSora } from '../utils'
+import { IBack, IPlus, IMinus, IClock, IPin, INext, ITrash } from '../components/Icons'
+import { som, qatorHisob, tg, ls, haptic, tgIsm, raqamSora, filialHolat, qanchaKeyin } from '../utils'
+import { vaqtlarOl } from '../api'
 
-export default function Cart({ menyu, savat, setSoni, onBack, onGo, onOrder, user }) {
+export default function Cart({ menyu, savat, setSoni, onBack, onGo, onOrder, user, filial, bormi, onFilial }) {
   const saqlangan = ls.get('cl_forma', {})
   const [f, setF] = useState({
     ism: saqlangan.ism || tgIsm(user) || '',
     telefon: saqlangan.telefon || '+998 ',
-    olib_ketish: menyu.olib_ketish[0],
     tolov: menyu.tolov[0],
     izoh: '',
   })
   const [yuk, setYuk] = useState(false)
   const [xato, setXato] = useState('')
+  const [vaqtlar, setVaqtlar] = useState(null) // null — yuklanmoqda
+  const [vaqt, setVaqt] = useState('')
+  const vaqtRef = useRef('')
+  vaqtRef.current = vaqt
   const set = (o) => setF((x) => ({ ...x, ...o }))
 
   const qatorlar = savat.map((q) => ({ q, h: qatorHisob(q, menyu) })).filter((x) => x.h)
   const jami = qatorlar.reduce((a, x) => a + x.h.summa, 0)
+  const tugagan = qatorlar.filter(({ h }) => !bormi(h.p))
+  const fh = filialHolat(filial)
+
+  // Olib ketish vaqtlari: ochilganda va har 30 soniyada yangilanadi (boshqalar band qilgan bo'lishi mumkin)
+  const vaqtYangila = () => vaqtlarOl(filial, menyu).then((l) => {
+    setVaqtlar(l)
+    const tanlangan = l.find((x) => x.vaqt === vaqtRef.current)
+    if (!tanlangan || tanlangan.band) {
+      const birinchi = l.find((x) => !x.band)
+      if (tanlangan?.band) setXato(`${tanlangan.soat} band bo‘lib qoldi — ${birinchi ? birinchi.soat + ' tanlandi' : 'boshqa vaqt yo‘q'}`)
+      setVaqt(birinchi?.vaqt || '')
+    }
+  }).catch(() => setVaqtlar((v) => v || []))
+  useEffect(() => {
+    if (!filial || !savat.length) return
+    setVaqtlar(null); setVaqt('')
+    vaqtYangila()
+    const t = setInterval(vaqtYangila, 30000)
+    return () => clearInterval(t)
+  }, [filial?.id, savat.length > 0])
 
   const raqamOl = () => raqamSora().then((t) => {
     if (!t) return
@@ -34,9 +58,12 @@ export default function Cart({ menyu, savat, setSoni, onBack, onGo, onOrder, use
 
   async function yubor() {
     setXato('')
+    if (!filial) { onFilial(); return setXato('Qaysi filialdan olishingizni tanlang') }
+    if (tugagan.length) return setXato('Tugagan mahsulotlarni savatdan olib tashlang')
+    if (!vaqt) return setXato('Olib ketish vaqtini tanlang')
     if (f.ism.trim().length < 2) return setXato('Ismingizni yozing')
     if (f.telefon.replace(/\D/g, '').length < 12) return setXato('Telefon raqamni to‘liq yozing')
-    if (!menyu.kafe.qabul_ochiq) return setXato('Hozir buyurtma qabul qilinmayapti')
+    if (!menyu.kafe.qabul_ochiq || filial.qabul_ochiq === false) return setXato('Hozir buyurtma qabul qilinmayapti')
     setYuk(true)
     try {
       // Bot "tayyor" xabarini yubora olishi uchun (foydalanuvchi botga hali yozmagan bo'lsa)
@@ -44,11 +71,14 @@ export default function Cart({ menyu, savat, setSoni, onBack, onGo, onOrder, use
         await new Promise((ok) => { try { tg.requestWriteAccess(() => ok()) } catch { ok() } })
       }
       ls.set('cl_forma', { ism: f.ism.trim(), telefon: f.telefon.trim() })
-      await onOrder({ ...f, ism: f.ism.trim(), telefon: f.telefon.trim(), izoh: f.izoh.trim() })
+      await onOrder({ ...f, ism: f.ism.trim(), telefon: f.telefon.trim(), izoh: f.izoh.trim(), filial_id: filial.id, olish_vaqti: vaqt })
     } catch (e) {
       setXato(e.message || 'Xatolik, qayta urinib ko‘ring')
+      if (/band|o‘tib ketdi|yopiq/.test(e.message || '')) vaqtYangila()
     } finally { setYuk(false) }
   }
+
+  const bosh = vaqtlar?.filter((x) => !x.band) || []
 
   return (
     <div className="scr">
@@ -64,25 +94,58 @@ export default function Cart({ menyu, savat, setSoni, onBack, onGo, onOrder, use
         </div>
       ) : (
         <>
-          {qatorlar.map(({ q, h }) => (
-            <div className="line" key={q.key}>
-              <div className="line-img"><ProductImage p={h.p} /></div>
-              <div className="line-t">
-                <b>{h.p.nomi}</b>
-                <small>{h.qism.join(', ') || h.p.hajm}</small>
-                <span className="price">{som(h.summa)}</span>
+          {qatorlar.map(({ q, h }) => {
+            const yoq = !bormi(h.p)
+            return (
+              <div className={'line' + (yoq ? ' off' : '')} key={q.key}>
+                <div className="line-img"><ProductImage p={h.p} /></div>
+                <div className="line-t">
+                  <b>{h.p.nomi}</b>
+                  {yoq ? <small className="line-x">{filial?.nomi}da tugagan</small> : <small>{h.qism.join(', ') || h.p.hajm}</small>}
+                  <span className="price">{som(h.summa)}</span>
+                </div>
+                {yoq ? (
+                  <button className="qb del" onClick={() => { haptic(); setSoni(q.key, 0) }} aria-label="Olib tashlash"><ITrash size={18} /></button>
+                ) : (
+                  <div className="qty sm">
+                    <button className="qb" onClick={() => { haptic(); setSoni(q.key, q.soni - 1) }} aria-label="Kamaytirish"><IMinus size={16} /></button>
+                    <span>{q.soni}</span>
+                    <button className="qb" onClick={() => { haptic(); setSoni(q.key, q.soni + 1) }} aria-label="Ko‘paytirish"><IPlus size={16} /></button>
+                  </div>
+                )}
               </div>
-              <div className="qty sm">
-                <button className="qb" onClick={() => { haptic(); setSoni(q.key, q.soni - 1) }} aria-label="Kamaytirish"><IMinus size={16} /></button>
-                <span>{q.soni}</span>
-                <button className="qb" onClick={() => { haptic(); setSoni(q.key, q.soni + 1) }} aria-label="Ko‘paytirish"><IPlus size={16} /></button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
+
+          <button className="fil fil-cart" onClick={onFilial}>
+            <span className="fil-i"><IPin size={19} /></span>
+            <span className="fil-t">
+              <small>Qayerdan olasiz?</small>
+              <b>{filial ? filial.nomi : 'Filialni tanlang'}</b>
+              {filial?.manzil && <em>{filial.manzil}</em>}
+            </span>
+            {filial && <span className={'pill' + (fh.ok ? ' ok' : ' no')}>{fh.matn}</span>}
+            <INext size={18} />
+          </button>
 
           <div className="box">
             <div className="lbl first"><IClock size={18} /> Qachon olib ketasiz?</div>
-            <div className="opts">{menyu.olib_ketish.map((t) => <button key={t} className={'opt' + (f.olib_ketish === t ? ' on' : '')} onClick={() => set({ olib_ketish: t })}>{t}</button>)}</div>
+            {!filial ? <p className="note">Avval filialni tanlang</p>
+              : vaqtlar === null ? <div className="slots sk">{Array.from({ length: 5 }, (_, k) => <span key={k} />)}</div>
+              : !vaqtlar.length ? <p className="note warn">Bugun boshqa vaqt qolmadi — ish vaqti {filial.ish_vaqti}</p>
+              : <>
+                <div className="slots" role="radiogroup" aria-label="Olib ketish vaqti">
+                  {vaqtlar.map((x) => (
+                    <button key={x.vaqt} role="radio" aria-checked={vaqt === x.vaqt} disabled={x.band}
+                      className={'slot' + (vaqt === x.vaqt ? ' on' : '') + (x.band ? ' band' : '')}
+                      onClick={() => { haptic(); setVaqt(x.vaqt); setXato('') }}>
+                      <b>{x.soat}</b>
+                      <small>{x.band ? 'band' : x.qoldi === 1 ? '1 joy qoldi' : x.vaqt === bosh[0]?.vaqt ? 'eng tez' : (new Date(x.vaqt) - Date.now() < 3600000 ? qanchaKeyin(x.vaqt) : 'bo‘sh')}</small>
+                    </button>
+                  ))}
+                </div>
+                <p className="note hint slot-izoh">Har 10 daqiqaga {filial.slot_sigim || 2} tagacha buyurtma — shunda hammasi o‘z vaqtida tayyor bo‘ladi</p>
+              </>}
 
             <div className="lbl">Ismingiz</div>
             {tgdan && <p className="note hint">Telegram profilingizdan olindi — o‘zgartirishingiz mumkin</p>}
@@ -104,7 +167,9 @@ export default function Cart({ menyu, savat, setSoni, onBack, onGo, onOrder, use
           <div className="sum"><span>Jami</span><span>{som(jami)}</span></div>
           {menyu.tolov.length === 1 && <p className="note center">To‘lov: {menyu.tolov[0]}</p>}
           {xato && <p className="err">{xato}</p>}
-          <button className="btn big" disabled={yuk} onClick={yubor}>{yuk ? 'Yuborilmoqda…' : 'Buyurtma berish'}</button>
+          <button className="btn big" disabled={yuk || tugagan.length > 0 || (!!filial && vaqtlar !== null && !bosh.length)} onClick={yubor}>
+            {yuk ? 'Yuborilmoqda…' : tugagan.length ? 'Tugaganlarni olib tashlang' : vaqt && vaqtlar?.length ? `Buyurtma berish · ${vaqtlar.find((x) => x.vaqt === vaqt)?.soat || ''}` : 'Buyurtma berish'}
+          </button>
         </>
       )}
     </div>

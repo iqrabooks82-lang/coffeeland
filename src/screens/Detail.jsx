@@ -10,7 +10,7 @@ const Leaves = () => (
   </svg>
 )
 
-export default function Detail({ p, menyu, onBack, onGo, onAdd, savatSoni }) {
+export default function Detail({ p, menyu, onBack, onGo, onAdd, savatSoni, yoq = false, filial, onFilial }) {
   const g = (n) => menyu.qoshimchalar.filter((x) => x.guruh === n)
   const hajmlar = g('hajm'), qosh = g('qoshimcha'), shakar = g('shakar')
   const [q, setQ] = useState({ id: p.id, soni: 1, hajm_id: hajmlar[0]?.id ?? null, qoshimcha_ids: [], shakar_id: null })
@@ -67,7 +67,10 @@ export default function Detail({ p, menyu, onBack, onGo, onAdd, savatSoni }) {
             </>}
           </>
         )}
-        <button className="btn big" onClick={() => onAdd(q)}>Savatga qo‘shish</button>
+        {yoq ? <>
+          <button className="btn big" disabled>{filial ? `${filial.nomi}da tugagan` : 'Hozir tugagan'}</button>
+          {(menyu.filiallar?.length || 0) > 1 && <button className="link" onClick={onFilial}>Boshqa filialni tanlash</button>}
+        </> : <button className="btn big" onClick={() => onAdd(q)}>Savatga qo‘shish</button>}
       </div>
     </div>
   )

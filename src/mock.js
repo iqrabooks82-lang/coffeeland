@@ -7,7 +7,7 @@ const r = (f) => ({ rasm: `rasmlar/${f}.jpg`, rasm_fonsiz: `rasmlar/fonsiz/${f}.
 export const MOCK_MENYU = {
   ok: true,
   kafe: {
-    nomi: 'Coffee Land', manzil: 'Aviasozlar 3-tor, 22, Angren', ish_vaqti: '24/7', qabul_ochiq: true,
+    nomi: 'Coffee Land', manzil: 'Aviasozlar 3-tor, 22, Angren', ish_vaqti: '8:00–22:00', qabul_ochiq: true,
     rasm_uslubi: 'asl', // 'asl' — rasm foni bilan (kartochkani to'ldiradi), 'fonsiz' — shaffof rasm
     bonus_har: 6, // har nechanchi buyurtmada sovg'a (namuna shart — Coffeeland bilan kelishiladi). 0 bo'lsa bonus karta ko'rinmaydi
   },
@@ -21,6 +21,11 @@ export const MOCK_MENYU = {
   bannerlar: [
     { rasm: 'rasmlar/banner-kuz.jpg', alt: 'Kuzning iliq ta’mlari', kategoriya_id: 1 },
     { rasm: 'rasmlar/banner-shirinlik.jpg', alt: 'Qahvangizga mos 4 xil shirinlik', kategoriya_id: 4 },
+  ],
+  // Filiallar (admin paneldan qo'shiladi). tugagan — shu filialda tugagan mahsulotlar
+  filiallar: [
+    { id: 1, nomi: '1-filial', manzil: 'Aviasozlar 3-tor, 22, Angren', moljal: '', lat: 41.008898, lng: 70.093691, ish_vaqti: '8:00–22:00', telefon: '', qabul_ochiq: true, slot_daqiqa: 10, slot_sigim: 2, tayyorlash_daqiqa: 10, tugagan: [] },
+    { id: 2, nomi: '2-filial', manzil: '', moljal: '', lat: null, lng: null, ish_vaqti: '8:00–22:00', telefon: '', qabul_ochiq: true, slot_daqiqa: 10, slot_sigim: 2, tayyorlash_daqiqa: 10, tugagan: [22, 24] },
   ],
   olib_ketish: ['Tezroq (~10 daq)', '15 daqiqada', '30 daqiqada', '1 soatda'],
   tolov: ['Olishda to‘layman'],

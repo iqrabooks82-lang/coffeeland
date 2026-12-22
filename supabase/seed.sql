@@ -6,6 +6,7 @@ update public.kafe set nomi = 'Coffee Land', manzil = 'Aviasozlar 3-tor, 22, Ang
   olib_ketish = array['Tezroq (~10 daq)', '15 daqiqada', '30 daqiqada', '1 soatda'], tolov = array['Olishda to‘layman'],
   promo = '{"kichik":"Faqat bugun","katta":"−20%","pastki":"Kapuchino ertalab","mahsulot_id":3}'::jsonb where id = 1;
 
+update public.filiallar set manzil = (select manzil from public.kafe where id = 1) where nomi = '1-filial' and manzil = '';
 insert into public.kategoriyalar (id, nomi, tartib) values
   (1, 'Issiq qahva', 0),
   (2, 'Sovuq qahva', 1),

@@ -81,7 +81,9 @@ export default function Profile({ user, menyu, onGo, onUpdate, onRepeat }) {
         </Ticket>
       ))}
 
-      <p className="note center"><IPin size={15} /> {menyu.kafe.manzil} · {menyu.kafe.ish_vaqti}</p>
+      {(menyu.filiallar?.length ? menyu.filiallar : [{ nomi: '', manzil: menyu.kafe.manzil, ish_vaqti: menyu.kafe.ish_vaqti }]).map((f, k) => (
+        <p key={k} className="note center"><IPin size={15} /> {[f.nomi, f.manzil, f.ish_vaqti].filter(Boolean).join(' · ')}</p>
+      ))}
     </div>
   )
 }

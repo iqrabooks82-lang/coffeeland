@@ -5,7 +5,7 @@
  */
 import { SUPABASE_URL, SUPABASE_KEY } from './config'
 import { MOCK_MENYU } from './mock'
-import { tg, ls, qatorHisob, HOLAT, som } from './utils'
+import { tg, ls, qatorHisob, HOLAT, som, ochiqmi } from './utils'
 
 const initData = tg?.initData || ''
 export const SERVER = !!(SUPABASE_URL && SUPABASE_KEY)
@@ -41,7 +41,11 @@ export async function menyuOl() {
   if (!SERVER) {
     // Namuna: admin paneldan yuklangan rasmlar brauzer xotirasidan qo'shiladi
     const r = ls.get('cl_rasmlar', {})
-    return { ...MOCK_MENYU, mahsulotlar: MOCK_MENYU.mahsulotlar.map((p) => (p.id in r ? { ...p, rasm: r[p.id], rasm_fonsiz: '' } : p)) }
+    return {
+      ...MOCK_MENYU,
+      mahsulotlar: MOCK_MENYU.mahsulotlar.map((p) => (p.id in r ? { ...p, rasm: r[p.id], rasm_fonsiz: '' } : p)),
+      filiallar: MOCK_MENYU.filiallar.map((f) => ({ ...f, ochiq: ochiqmi(f.ish_vaqti) })),
+    }
   }
   const j = await rpc('menyu')
   if (!j?.ok) throw new Error('Menyu yuklanmadi')
@@ -65,11 +69,42 @@ const demo = {
   },
 }
 
+/* ---- Olib ketish vaqtlari: 10 daqiqalik oraliqlar, har biriga cheklangan joy ---- */
+const BIR_DAQ = 60000
+function namunaVaqtlar(f) {
+  const qadam = (f.slot_daqiqa || 10) * BIR_DAQ, sigim = f.slot_sigim || 2
+  const band = {}
+  demo.list().forEach((o) => { if (o.filial_id === f.id && o.olish_vaqti && o.holat !== 'bekor') band[o.olish_vaqti] = (band[o.olish_vaqti] || 0) + 1 })
+  const eng = Math.ceil((Date.now() + (f.tayyorlash_daqiqa ?? 10) * BIR_DAQ) / qadam) * qadam
+  const tun = (() => { const d = new Date(Date.now() + 5 * 3600000); d.setUTCHours(24, 0, 0, 0); return d.getTime() - 5 * 3600000 })()
+  const l = []
+  for (let t = eng; t < tun && l.length < 18; t += qadam) {
+    const d = new Date(t)
+    if (!ochiqmi(f.ish_vaqti, d)) continue
+    const iso = d.toISOString(), n = band[iso] || 0
+    l.push({ vaqt: iso, soat: new Date(t + 5 * 3600000).toISOString().slice(11, 16), qoldi: Math.max(0, sigim - n), band: n >= sigim })
+  }
+  return l
+}
+
+export async function vaqtlarOl(filial, menyu) {
+  if (!filial) return []
+  if (!NAMUNA) return rpc('vaqtlar', { filial_id: filial.id })
+  const f = { ...(MOCK_MENYU.filiallar.find((x) => x.id === filial.id) || {}), ...filial }
+  return namunaVaqtlar(f)
+}
+
 export async function buyurtmaBer(data, menyu) {
   if (!NAMUNA) {
-    const { savat, ism, telefon, olib_ketish, tolov, izoh } = data
-    return rpc('buyurtma_ber', { init_data: initData, savat, ism, telefon, olib_ketish, tolov, izoh })
+    const { savat, ism, telefon, tolov, izoh, filial_id, olish_vaqti } = data
+    return rpc('buyurtma_ber', { init_data: initData, savat, ism, telefon, olib_ketish: '', tolov, izoh, filial_id, olish_vaqti })
   }
+  const f = menyu.filiallar?.find((x) => x.id === data.filial_id)
+  if (!f) throw new Error('Filialni tanlang')
+  const v = namunaVaqtlar({ ...(MOCK_MENYU.filiallar.find((x) => x.id === f.id) || {}), ...f })
+  const tanlangan = v.find((x) => x.vaqt === data.olish_vaqti) || v.find((x) => !x.band)
+  if (!tanlangan) throw new Error(`«${f.nomi}» bugun boshqa buyurtma ololmaydi — ish vaqti ${f.ish_vaqti}`)
+  if (tanlangan.band) throw new Error(`${tanlangan.soat} band — boshqa vaqtni tanlang`)
   const l = demo.list()
   const raqam = l.reduce((a, o) => Math.max(a, o.raqam), 100) + 1
   let jami = 0
@@ -77,10 +112,10 @@ export async function buyurtmaBer(data, menyu) {
     const h = qatorHisob(q, menyu); jami += h.summa
     return `• ${h.p.nomi}${h.qism.length ? ` (${h.qism.join(', ')})` : ''} ×${q.soni} — ${som(h.summa)}`
   })
-  l.push({ raqam, sana: new Date().toISOString(), savat: data.savat, ism: data.ism, telefon: data.telefon, mahsulotlar, jami, olib_ketish: data.olib_ketish, tolov: data.tolov, izoh: data.izoh, holat: 'yangi' })
+  l.push({ raqam, sana: new Date().toISOString(), savat: data.savat, ism: data.ism, telefon: data.telefon, mahsulotlar, jami, olib_ketish: tanlangan.soat, olish_vaqti: tanlangan.vaqt, filial_id: f.id, filial: f.nomi, tolov: data.tolov, izoh: data.izoh, holat: 'yangi' })
   demo.save(l)
   await new Promise((r) => setTimeout(r, 500))
-  return { ok: true, raqam, jami }
+  return { ok: true, raqam, jami, filial: f.nomi, soat: tanlangan.soat, olish_vaqti: tanlangan.vaqt }
 }
 
 export async function buyurtmalarim() {

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { menyuOl, menyuKesh, buyurtmaBer, buyurtmalarim, men, NAMUNA } from './api'
 import { tg, ls, som, qatorHisob, haptic, hapticOk } from './utils'
 import BottomNav from './components/BottomNav'
 import { RasmUslub } from './components/ProductImage'
 import { ICart, INext } from './components/Icons'
+import Intro from './components/Intro'
+import FilialSheet from './components/FilialSheet'
 import Splash from './screens/Splash'
 import Home from './screens/Home'
 import Detail from './screens/Detail'
@@ -22,7 +24,12 @@ export default function App() {
   const [joy, setJoy] = useState(ls.get('cl_seen', false) ? 'home' : 'splash')
   const [oldingi, setOldingi] = useState('home')
   const [detal, setDetal] = useState(null)
-  const [raqam, setRaqam] = useState(null)
+  const [natija, setNatija] = useState(null)
+  const [intro, setIntro] = useState(true)
+  const [kirdi, setKirdi] = useState(false)
+  const [filialId, setFilialId] = useState(() => ls.get('cl_filial', null))
+  const [filSheet, setFilSheet] = useState(false)
+  const filSoraldi = useRef(false)
   const [savat, setSavat] = useState(() => ls.get('cl_savat', []))
   const [fav, setFav] = useState(() => ls.get('cl_fav', []))
   const [rol, setRol] = useState('')
@@ -66,16 +73,39 @@ export default function App() {
     return () => clearInterval(t)
   }, [])
 
+  // Filial: tanlangani, bitta bo'lsa o'zi; tugagan mahsulotlar shu filial bo'yicha
+  const filiallar = menyu?.filiallar || []
+  const filial = filiallar.find((f) => f.id === filialId) || (filiallar.length === 1 ? filiallar[0] : null)
+  const tugagan = useMemo(() => new Set(filial?.tugagan || []), [filial])
+  const bormi = useCallback((p) => p.mavjud !== false && !tugagan.has(p.id), [tugagan])
+  const filialTanla = (id) => {
+    const f = filiallar.find((x) => x.id === id)
+    setFilialId(id); ls.set('cl_filial', id); setFilSheet(false); haptic()
+    if (!f) return
+    const yoq = savat.filter((q) => (f.tugagan || []).includes(q.id)).length
+    toast(yoq ? `${f.nomi} tanlandi · savatdagi ${yoq} ta mahsulot bu filialda tugagan` : `${f.nomi} tanlandi`)
+  }
+  // Bir nechta filial bo'lsa va hali tanlanmagan — bosh sahifaga birinchi kirganda so'raladi
+  useEffect(() => {
+    if (intro || joy !== 'home' || filial || filiallar.length < 2 || filSoraldi.current) return
+    filSoraldi.current = true
+    const t = setTimeout(() => setFilSheet(true), 650)
+    return () => clearTimeout(t)
+  }, [intro, joy, filial, filiallar.length])
+
   // Telegram "Orqaga" tugmasi
-  const orqaga = () => { setJoy(joy === 'admin' ? 'barista' : joy === 'detail' ? oldingi : joy === 'cart' && oldingi !== 'cart' ? oldingi : 'home') }
+  const orqaga = () => {
+    if (filSheet) return setFilSheet(false)
+    setJoy(joy === 'admin' ? 'barista' : joy === 'detail' ? oldingi : joy === 'cart' && oldingi !== 'cart' ? oldingi : 'home')
+  }
   useEffect(() => {
     const bb = tg?.BackButton
     if (!bb) return
-    const kerak = ['detail', 'cart', 'success', 'admin'].includes(joy)
+    const kerak = filSheet || ['detail', 'cart', 'success', 'admin'].includes(joy)
     kerak ? bb.show() : bb.hide()
     bb.onClick(orqaga)
     return () => bb.offClick(orqaga)
-  }, [joy, oldingi])
+  }, [joy, oldingi, filSheet])
 
   const go = (k) => { if (k === 'orders') k = 'profil'; haptic(); if (joy !== 'detail') setOldingi(joy); setJoy(k); window.scrollTo(0, 0) }
   const och = (p) => { haptic(); setOldingi(joy); setDetal(p); setJoy('detail'); window.scrollTo(0, 0) }
@@ -85,6 +115,7 @@ export default function App() {
     hapticOk()
   }
   const tezQosh = (p) => {
+    if (!bormi(p)) return toast(`${p.nomi} ${filial ? filial.nomi + 'da ' : ''}tugagan`)
     const hajm = menyu.qoshimchalar.find((x) => x.guruh === 'hajm')
     qosh({ id: p.id, soni: 1, hajm_id: p.tanlov && hajm ? hajm.id : null, qoshimcha_ids: [], shakar_id: null })
     toast(p.nomi + ' savatga qo‘shildi')
@@ -98,9 +129,12 @@ export default function App() {
   async function buyurtma(f) {
     const r = await buyurtmaBer({ ...f, savat: savat.map(({ id, soni, hajm_id, qoshimcha_ids, shakar_id }) => ({ id, soni, hajm_id, qoshimcha_ids, shakar_id })) }, menyu)
     holatlar.current[r.id ?? r.raqam] = 'yangi'
-    setSavat([]); setRaqam(r.raqam); setJoy('success'); hapticOk()
+    setSavat([]); setNatija(r); setJoy('success'); hapticOk()
     buyurtmalarim().then(buyurtmaYangila).catch(() => {})
   }
+
+  const introTugadi = () => { setIntro(false); setKirdi(true); setTimeout(() => setKirdi(false), 1600) }
+  if (intro) return <Intro tayyor={!!menyu || !!xato} onDone={introTugadi} />
 
   if (!menyu) {
     return <div className="loading">{xato ? <><p>Menyu yuklanmadi</p><small>{xato}</small><button className="btn" onClick={() => location.reload()}>Qayta urinish</button></> : <div className="spin" />}</div>
@@ -113,11 +147,12 @@ export default function App() {
   const uslubAlmash = () => { const u = uslub === 'asl' ? 'fonsiz' : 'asl'; setUslubTanlov(u); ls.set('cl_uslub', u) }
   const barista = rol === 'admin' || rol === 'barista'
   const admin = rol === 'admin'
-  const p = { menyu, user, fav, onFav: favAlmash, onOpen: och, onQuick: tezQosh, onGo: go, toast }
+  const p = { menyu, user, fav, onFav: favAlmash, onOpen: och, onQuick: tezQosh, onGo: go, toast, bormi }
+  const filOch = () => filiallar.length && setFilSheet(true)
 
   return (
     <RasmUslub.Provider value={uslub}>
-    <div className={`app ${uslub}${panel ? ' has-bar' : ''}`}>
+    <div className={`app ${uslub}${panel ? ' has-bar' : ''}${kirdi ? ' kirdi' : ''}`}>
       {NAMUNA && joy !== 'splash' && (
         <div className="demo-strip">
           <span>Namuna rejimi — ma’lumot shu qurilmada</span>
@@ -125,10 +160,10 @@ export default function App() {
         </div>
       )}
       {joy === 'splash' && <Splash menyu={menyu} onStart={() => { ls.set('cl_seen', true); go('home') }} />}
-      {joy === 'home' && <Home {...p} tayyorBor={faol.tayyor} />}
-      {joy === 'detail' && detal && <Detail p={detal} menyu={menyu} savatSoni={savatSoni} onBack={orqaga} onGo={go} onAdd={(q) => { qosh(q); toast(detal.nomi + ' savatga qo‘shildi'); setJoy(oldingi) }} />}
-      {joy === 'cart' && <Cart menyu={menyu} savat={savat} setSoni={setSoni} onBack={orqaga} onGo={go} onOrder={buyurtma} user={user} />}
-      {joy === 'success' && <Success raqam={raqam} menyu={menyu} onGo={go} />}
+      {joy === 'home' && <Home {...p} tayyorBor={faol.tayyor} filial={filial} onFilial={filOch} />}
+      {joy === 'detail' && detal && <Detail p={detal} menyu={menyu} savatSoni={savatSoni} onBack={orqaga} onGo={go} yoq={!bormi(detal)} filial={filial} onFilial={filOch} onAdd={(q) => { qosh(q); toast(detal.nomi + ' savatga qo‘shildi'); setJoy(oldingi) }} />}
+      {joy === 'cart' && <Cart menyu={menyu} savat={savat} setSoni={setSoni} onBack={orqaga} onGo={go} onOrder={buyurtma} user={user} filial={filial} bormi={bormi} onFilial={filOch} />}
+      {joy === 'success' && <Success natija={natija} menyu={menyu} filial={filiallar.find((f) => f.nomi === natija?.filial) || filial} onGo={go} />}
       {joy === 'profil' && <Profile user={user} menyu={menyu} onGo={go} onUpdate={buyurtmaYangila} onRepeat={takrorla} />}
       {joy === 'fav' && <Favorites {...p} />}
       {joy === 'barista' && barista && <Barista toast={toast} onAdmin={admin ? () => go('admin') : null} />}
@@ -144,6 +179,7 @@ export default function App() {
       {['home', 'cart', 'profil', 'fav', 'barista', 'admin'].includes(joy) && (
         <BottomNav joy={joy} onGo={go} savatSoni={savatSoni} faolSoni={faol.soni} barista={barista} />
       )}
+      {filSheet && <FilialSheet filiallar={filiallar} tanlangan={filial?.id} onTanla={filialTanla} onYop={() => setFilSheet(false)} />}
       {toastT && <div className="toast" role="status">{toastT}</div>}
     </div>
     </RasmUslub.Provider>
