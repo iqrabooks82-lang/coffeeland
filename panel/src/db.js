@@ -73,8 +73,18 @@ function haqiqiy() {
     ochir: (jadval, id) => x(sb.from(jadval).delete().eq(jadval === 'xodimlar' ? 'user_id' : 'id', id)),
     async rasmYukla(blob, nom) {
       const yol = `${nom}-${Date.now().toString(36)}.${blob.type.split('/')[1] || 'jpg'}`
-      await x(sb.storage.from('rasmlar').upload(yol, blob, { upsert: true, contentType: blob.type, cacheControl: '31536000' }))
+      await x(sb.storage.from('rasmlar').upload(yol, blob, { upsert: false, contentType: blob.type, cacheControl: '31536000' }))
       return sb.storage.from('rasmlar').getPublicUrl(yol).data.publicUrl
+    },
+    // Xodimlar: akkaunt yaratish/o'chirish server funksiyasi orqali (faqat admin)
+    async xodim(amal, data = {}) {
+      const { data: d, error } = await sb.functions.invoke('xodim', { body: { amal, ...data } })
+      if (error) {
+        let m = error.message
+        try { const j = await error.context?.json(); m = j?.error || m } catch { /* */ }
+        throw new Error(/Failed to send|fetch/i.test(m) ? 'Server bilan bog‘lanib bo‘lmadi — internetni tekshiring' : m)
+      }
+      return d
     },
   }
 }
@@ -125,6 +135,20 @@ function namuna() {
       h.saqla(); return kut(kopiya(r))
     },
     async ochir(jadval, id) { const kalit = jadval === 'xodimlar' ? 'user_id' : 'id'; h[jadval] = h[jadval].filter((x) => x[kalit] !== id); h.saqla(); return kut(null) },
+    async xodim(amal, d = {}) {
+      const l = h.xodimlar
+      if (amal === 'royxat') return kut(kopiya(l.map((x) => ({ ...x, men: x.user_id === 'a1' }))))
+      if (amal === 'yarat') {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email || '')) throw new Error('Email noto‘g‘ri')
+        if (String(d.parol || '').length < 8) throw new Error('Parol kamida 8 ta belgi bo‘lsin')
+        const x = { user_id: 'u' + Date.now(), email: d.email.trim().toLowerCase(), ism: d.ism || d.email.split('@')[0], rol: d.rol, filial_id: d.rol === 'barista' ? d.filial_id || null : null }
+        l.push(x); h.saqla(); return kut(kopiya(x), 400)
+      }
+      const x = l.find((y) => y.user_id === d.user_id)
+      if (amal === 'yangila') { if (x.user_id === 'a1' && d.rol !== 'admin') throw new Error('O‘zingizni adminlikdan chiqara olmaysiz'); Object.assign(x, { ism: d.ism, rol: d.rol, filial_id: d.rol === 'admin' ? null : d.filial_id || null }); h.saqla(); return kut(kopiya(x)) }
+      if (amal === 'parol') { if (String(d.parol || '').length < 8) throw new Error('Parol kamida 8 ta belgi bo‘lsin'); return kut({ ok: true }) }
+      if (amal === 'ochir') { if (x.user_id === 'a1') throw new Error('O‘zingizni o‘chira olmaysiz'); h.xodimlar = l.filter((y) => y !== x); h.saqla(); return kut({ ok: true }) }
+    },
     async rasmYukla(blob) {
       // namunada rasm brauzerda (data-URL) saqlanadi
       return kut(await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob) }), 300)

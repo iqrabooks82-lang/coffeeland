@@ -422,3 +422,14 @@ s { color: var(--mute); font-size: 12px; margin-left: 5px; font-weight: 400; }
   .kirdi *, .sl-s.on *, .fil-k, .srch { animation: none !important; }
   .in-steam path, .in-bf { animation: none; }
 }
+
+/* sodiqlik kartasi (bosh sahifa) */
+.sod { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: -6px 0 18px; padding: 12px 14px; border-radius: 20px; color: #fff;
+  background: linear-gradient(115deg, #5a3a26 0%, #402c21 60%, #2e1f17 100%); box-shadow: 0 10px 22px -14px rgba(64, 44, 33, .7); }
+.sod-t { flex: 1; }
+.sod-t b { display: block; font-weight: 600; font-size: 15px; }
+.sod-t small { color: #e9d9c2; font-size: 12.5px; }
+.sod-s { display: grid; grid-template-columns: repeat(6, 12px); gap: 5px; flex: none; }
+.sod-s i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(236, 231, 212, .55); }
+.sod-s i.on { background: var(--sand); border-color: var(--sand); }
+.kirdi .sod { animation: rise .5s .12s cubic-bezier(.2, .8, .3, 1) both; }

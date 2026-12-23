@@ -2,7 +2,7 @@
 -- Narxlar namuna — admin paneldan yoki Table Editor’dan o‘zgartiring.
 
 update public.kafe set nomi = 'Coffee Land', manzil = 'Aviasozlar 3-tor, 22, Angren', ish_vaqti = '8:00–22:00', qabul_ochiq = true,
-  rasm_uslubi = 'asl', bonus_har = 0,
+  rasm_uslubi = 'asl', bonus_har = 6,
   olib_ketish = array['Tezroq (~10 daq)', '15 daqiqada', '30 daqiqada', '1 soatda'], tolov = array['Olishda to‘layman'],
   promo = '{"kichik":"Faqat bugun","katta":"−20%","pastki":"Kapuchino ertalab","mahsulot_id":3}'::jsonb where id = 1;
 

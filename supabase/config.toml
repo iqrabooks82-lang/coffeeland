@@ -1,3 +1,6 @@
 # Supabase CLI bilan deploy qilinsa: bot funksiyasi Telegram'dan kalitsiz chaqiriladi
 [functions.bot]
 verify_jwt = false
+
+[functions.xodim]
+verify_jwt = false  # token funksiya ichida tekshiriladi (faqat admin)

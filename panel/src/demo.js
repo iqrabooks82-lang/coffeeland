@@ -25,7 +25,7 @@ const SHIRINLIK = [21, 22, 23, 24, 14, 15, 16]
 function boshlangich() {
   const m = MOCK_MENYU
   return {
-    kafe: { id: 1, nomi: m.kafe.nomi, manzil: m.kafe.manzil, ish_vaqti: '8:00–22:00', qabul_ochiq: true, rasm_uslubi: 'asl', bonus_har: 0, tolov: m.tolov, promo: m.promo, barista_chat_id: '' },
+    kafe: { id: 1, nomi: m.kafe.nomi, manzil: m.kafe.manzil, ish_vaqti: '8:00–22:00', qabul_ochiq: true, rasm_uslubi: 'asl', bonus_har: 6, tolov: m.tolov, promo: m.promo, barista_chat_id: '' },
     filiallar: m.filiallar.map((f, i) => ({ ...f, tugagan: undefined, faol: true, tartib: i + 1, barista_chat_id: i === 0 ? '-1002233445566' : '' })),
     kategoriyalar: m.kategoriyalar.map((k, i) => ({ ...k, tartib: i, faol: true })),
     mahsulotlar: m.mahsulotlar.map((p, i) => ({ ...p, faol: true, mavjud: true, tartib: i })),
@@ -120,7 +120,7 @@ function bugungiYasa(mahs) {
 
 export function demoHolat() {
   const saqlangan = ls.get('clp_demo', null)
-  const b = saqlangan?.v === 3 ? saqlangan.d : boshlangich()
+  const b = saqlangan?.v === 4 ? saqlangan.d : boshlangich()
   const tarix = tarixYasa(b.mahsulotlar)
   let bugun = ls.get('clp_demo_bugun', null)
   if (!bugun || bugun.kun !== toshkentKun()) bugun = { kun: toshkentKun(), l: bugungiYasa(b.mahsulotlar) }
@@ -130,7 +130,7 @@ export function demoHolat() {
   const holat = { ...b, buyurtmalar: [...tarix, ...bugun.l], keyingiId: id + 1000 }
   holat.saqla = () => {
     const { buyurtmalar, saqla, keyingiId, ...d } = holat
-    ls.set('clp_demo', { v: 3, d })
+    ls.set('clp_demo', { v: 4, d })
     const bk = toshkentKun()
     ls.set('clp_demo_bugun', { kun: bk, l: holat.buyurtmalar.filter((o) => o.kun === bk) })
   }

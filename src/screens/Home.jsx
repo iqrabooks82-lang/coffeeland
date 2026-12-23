@@ -7,7 +7,7 @@ import { asosiyNarx, filialHolat } from '../utils'
 
 const TARTIB = ['Standart', 'Arzonidan', 'Qimmatidan']
 
-export default function Home({ menyu, user, fav, onFav, onOpen, onQuick, onGo, tayyorBor, toast, filial, bormi, onFilial }) {
+export default function Home({ menyu, user, fav, onFav, onOpen, onQuick, onGo, tayyorBor, toast, filial, bormi, onFilial, berildi = 0 }) {
   const [kat, setKat] = useState(0)
   const [q, setQ] = useState('')
   const [izla, setIzla] = useState(false)
@@ -66,6 +66,16 @@ export default function Home({ menyu, user, fav, onFav, onOpen, onQuick, onGo, t
           {kopFilial && <INext size={18} />}
         </button>
       )}
+
+      {!q && Number(menyu.kafe.bonus_har) > 0 && (() => {
+        const har = Number(menyu.kafe.bonus_har), n = berildi % har
+        return (
+          <button className="sod" onClick={() => onGo('profil')} aria-label={`Sodiqlik kartasi: ${n} / ${har}`}>
+            <span className="sod-t"><b>Sodiqlik kartasi</b><small>{n === 0 && berildi > 0 ? 'Keyingi ichimlik — sovg‘a!' : `Har ${har}-ichimlik sovg‘a · yana ${har - n} ta`}</small></span>
+            <span className="sod-s" style={{ gridTemplateColumns: `repeat(${Math.min(har, 10)}, 12px)` }}>{Array.from({ length: har }, (_, k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>
+          </button>
+        )
+      })()}
 
       {!q && (menyu.promo || menyu.bannerlar?.length > 0) && (
         <Carousel className="ban-car" auto={4500} label="Aksiyalar">

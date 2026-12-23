@@ -18,10 +18,12 @@ import Admin from './screens/Admin'
 
 const kalit = (q) => [q.id, q.hajm_id, [...(q.qoshimcha_ids || [])].sort().join('.'), q.shakar_id].join('|')
 
+function SplashOtkaz({ onGo }) { useEffect(() => { onGo('home') }, []); return null }
+
 export default function App() {
   const [menyu, setMenyu] = useState(menyuKesh)
   const [xato, setXato] = useState('')
-  const [joy, setJoy] = useState(ls.get('cl_seen', false) ? 'home' : 'splash')
+  const [joy, setJoy] = useState('splash')
   const [oldingi, setOldingi] = useState('home')
   const [detal, setDetal] = useState(null)
   const [natija, setNatija] = useState(null)
@@ -33,7 +35,7 @@ export default function App() {
   const [savat, setSavat] = useState(() => ls.get('cl_savat', []))
   const [fav, setFav] = useState(() => ls.get('cl_fav', []))
   const [rol, setRol] = useState('')
-  const [faol, setFaol] = useState({ soni: 0, tayyor: false })
+  const [faol, setFaol] = useState({ soni: 0, tayyor: false, berildi: 0 })
   const [toastT, setToastT] = useState('')
   const [uslubTanlov, setUslubTanlov] = useState(() => ls.get('cl_uslub', ''))
   const holatlar = useRef({})
@@ -65,7 +67,7 @@ export default function App() {
       holatlar.current[k] = o.holat
       if (o.holat === 'tayyor') tayyor = true
     })
-    setFaol({ soni: l.filter((o) => ['yangi', 'tayyorlanmoqda', 'tayyor'].includes(o.holat)).length, tayyor })
+    setFaol({ soni: l.filter((o) => ['yangi', 'tayyorlanmoqda', 'tayyor'].includes(o.holat)).length, tayyor, berildi: l.filter((o) => o.holat === 'berildi').length })
   }
   useEffect(() => {
     const ol = () => buyurtmalarim().then(buyurtmaYangila).catch(() => {})
@@ -159,8 +161,8 @@ export default function App() {
           <button onClick={uslubAlmash}>Rasm: {uslub === 'asl' ? 'asl fon' : 'fonsiz'} ⇄</button>
         </div>
       )}
-      {joy === 'splash' && <Splash menyu={menyu} onStart={() => { ls.set('cl_seen', true); go('home') }} />}
-      {joy === 'home' && <Home {...p} tayyorBor={faol.tayyor} filial={filial} onFilial={filOch} />}
+      {joy === 'splash' && (menyu.kirish?.length ? <Splash menyu={menyu} onStart={() => go('home')} /> : <SplashOtkaz onGo={go} />)}
+      {joy === 'home' && <Home {...p} tayyorBor={faol.tayyor} berildi={faol.berildi} filial={filial} onFilial={filOch} />}
       {joy === 'detail' && detal && <Detail p={detal} menyu={menyu} savatSoni={savatSoni} onBack={orqaga} onGo={go} yoq={!bormi(detal)} filial={filial} onFilial={filOch} onAdd={(q) => { qosh(q); toast(detal.nomi + ' savatga qo‘shildi'); setJoy(oldingi) }} />}
       {joy === 'cart' && <Cart menyu={menyu} savat={savat} setSoni={setSoni} onBack={orqaga} onGo={go} onOrder={buyurtma} user={user} filial={filial} bormi={bormi} onFilial={filOch} />}
       {joy === 'success' && <Success natija={natija} menyu={menyu} filial={filiallar.find((f) => f.nomi === natija?.filial) || filial} onGo={go} />}

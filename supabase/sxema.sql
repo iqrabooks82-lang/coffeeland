@@ -631,13 +631,15 @@ declare
   v_chat   text;
   v_matn   text;
   v_filial text;
+  v_har    int;
+  v_soni   int;
 begin
   select f.nomi, nullif(f.barista_chat_id, '') into v_filial, v_chat from public.filiallar f where f.id = new.filial_id;
   v_filial := coalesce(v_filial, '');
 
   if tg_op = 'INSERT' then
     perform public._tg_yubor(new.tg_id::text, format(
-      E'✓ <b>#%s</b> buyurtmangiz qabul qilindi.%s\n\n%s\n\nJami: <b>%s</b>\nTayyor bo‘lganda shu yerga yozamiz.',
+      E'✓ <b>#%s</b> buyurtmangiz qabul qilindi.%s\n\n%s\n\nJami: <b>%s</b>\nTayyor bo‘lganda shu yerga yozamiz. Bizni tanlaganingiz uchun rahmat!',
       new.raqam, case when v_filial <> '' then E'\nOlib ketish: ' || public._html(v_filial) || coalesce(', ' || public._html(nullif(new.olib_ketish, '')), '') else '' end,
       v_royxat, public._som(new.jami)));
 
@@ -655,6 +657,17 @@ begin
                                         case when v_filial <> '' then public._html(v_filial) || ' kassasiga kelib' else 'Kassaga kelib' end)
       when 'bekor'          then format('✕ <b>#%s</b> bekor qilindi. Savol bo‘lsa, shu yerga yozing.', new.raqam)
     end;
+    -- Berildi: rahmat + sodiqlik kartasi holati
+    if new.holat = 'berildi' then
+      select bonus_har into v_har from public.kafe where id = 1;
+      select count(*) into v_soni from public.buyurtmalar b where b.tg_id = new.tg_id and b.holat = 'berildi';
+      v_matn := format(E'✓ <b>#%s</b> — yoqimli ishtaha!\nBizni tanlaganingiz uchun rahmat. Yana kutib qolamiz.', new.raqam)
+        || case
+             when coalesce(v_har, 0) <= 0 then ''
+             when v_soni % v_har = 0 then E'\n\nSodiqlik kartangiz to‘ldi — keyingi ichimlik <b>sovg‘a</b>! Kassada shu xabarni ko‘rsating.'
+             else format(E'\n\nSodiqlik kartasi: <b>%s/%s</b> — yana %s ta, keyingisi sovg‘a.', v_soni % v_har, v_har, v_har - v_soni % v_har)
+           end;
+    end if;
     perform public._tg_yubor(new.tg_id::text, v_matn);
   end if;
   return null;
@@ -712,6 +725,22 @@ begin
     execute format('create policy "admin yozadi" on public.%I for all to authenticated using (public.rolim() = ''admin'') with check (public.rolim() = ''admin'')', t);
   end loop;
 end $$;
+-- Bu loyihada yangi jadvallarga huquq avtomatik berilmasligi mumkin — aniq beramiz (qatorlarni RLS cheklaydi)
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant select on public.kafe, public.filiallar, public.kategoriyalar, public.mahsulotlar, public.qoshimchalar,
+  public.bannerlar, public.kirish_slaydlar, public.filial_tugagan, public.xodimlar, public.mijozlar, public.buyurtmalar to authenticated;
+grant insert, update, delete on public.kafe, public.filiallar, public.kategoriyalar, public.mahsulotlar, public.qoshimchalar,
+  public.bannerlar, public.kirish_slaydlar, public.filial_tugagan, public.xodimlar to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+-- Rasm ombori: o'qish hammaga (bucket ochiq); yuklashdan keyin Supabase faylni qayta o'qiydi
+do $$ begin
+  if exists (select 1 from pg_namespace where nspname = 'storage') then
+    drop policy if exists "rasmlar: hamma koradi" on storage.objects;
+    create policy "rasmlar: hamma koradi" on storage.objects for select using (bucket_id = 'rasmlar');
+  end if;
+end $$;
+
 -- Guruh ID'lari mijozga kerak emas: mini-app menyuni menyu() orqali oladi
 revoke select on public.kafe, public.filiallar from anon;
 

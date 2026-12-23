@@ -54,11 +54,11 @@ export default function Profile({ user, menyu, onGo, onUpdate, onRepeat }) {
 
       {har > 0 && (
         <div className="bonus">
-          <div className="bonus-h"><b>Bonus karta</b><small>Har {har}-buyurtma — bitta ichimlik sovg‘a{NAMUNA ? ' (namuna shart)' : ''}</small></div>
+          <div className="bonus-h"><b>Sodiqlik kartasi</b><small>Har {har}-buyurtma — bitta ichimlik sovg‘a{NAMUNA ? ' (namuna)' : ''}</small></div>
           <div className="stamps">
             {Array.from({ length: har }, (_, k) => <span key={k} className={k < shtamp ? 'on' : ''}>{k < shtamp ? <ICup size={18} /> : k + 1}</span>)}
           </div>
-          <small>Sovg‘agacha yana {har - shtamp} ta buyurtma</small>
+          <small>{shtamp === 0 && (l || []).some((o) => o.holat === 'berildi') ? 'Karta to‘ldi — keyingi ichimlik sovg‘a! Kassada shu ekranni ko‘rsating.' : `Sovg‘agacha yana ${har - shtamp} ta buyurtma`}</small>
         </div>
       )}
 
