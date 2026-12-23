@@ -1,0 +1,8 @@
+# Netlify: barista va admin paneli (mini-app GitHub Pages'da qoladi)
+[build]
+  command = "npm run build:panel"
+  publish = "dist-panel"
+
+# Faqat panel yoki baza fayllari o'zgarganda qayta yig'iladi (bepul kreditlarni tejaydi)
+[build.ignore]
+  command = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- panel/ src/components/Logo.jsx src/utils.js package.json"
